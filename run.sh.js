@@ -1,7 +1,14 @@
 import { $ } from "bun"
 import os from "node:os"
 
-const instanceName = Bun.argv[Bun.argv.length - 1]
+let factorioArgsSeparator = Bun.argv.indexOf("--")
+if (factorioArgsSeparator === -1) { factorioArgsSeparator = Bun.argv.length }
+const args = Bun.argv.slice(0, factorioArgsSeparator)
+const factorioArgs = Bun.argv.slice(factorioArgsSeparator + 1)
+const positionalArgs = args.filter(v => !v.startsWith("--"))
+
+const ownMods = args.includes("--own-mods")
+const instanceName = positionalArgs[positionalArgs.length - 1]
 if (!instanceName) { throw "Missing instance name" }
 
 const home = os.homedir()
@@ -14,4 +21,7 @@ await $`mkdir -p ${writeDir}`
 await $`cp ${originalWriteDir}/config/config.ini ${configFile}`
 await Bun.write(configFile, (await Bun.file(configFile).text()).replace(/^write-data=.*$/m, `write-data=${writeDir}`))
 
-await $`${executable} --fullscreen=false --config=${configFile} --mod-directory=${originalWriteDir}/mods`
+if (!ownMods) {
+    factorioArgs.push(`--mod-directory=${originalWriteDir}/mods`)
+}
+await $`${executable} --config=${configFile} ${factorioArgs}`
