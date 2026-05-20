@@ -1,4 +1,5 @@
 require "commons"
+require "tips-and-tricks/data"
 
 data:extend({
     {

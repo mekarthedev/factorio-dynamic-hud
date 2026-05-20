@@ -2,6 +2,7 @@
 -- Instead introduce `info.lua` to be a mod-specific mirror of info.json.
 local mod_info = require "info"
 local own_prefix = mod_info.name .. "_"
+local own_path_prefix = "__"..mod_info.name.."__"
 
 function own(name)
     return own_prefix .. name
@@ -9,6 +10,11 @@ end
 
 function is_own(name)
     return string.sub(name, 1, #own_prefix) == own_prefix
+end
+
+function own_path(path)
+    local delim = string.sub(path, 1, 1) ~= "/" and "/" or ""
+    return own_path_prefix..delim..path
 end
 
 -- MARK: Factorio specifics
@@ -113,6 +119,9 @@ if false then
     ---@field target_type table<string, integer>
     ---@field alert_type table<string, integer>
     ---@field controllers table<string, integer>
+    ---@field command table<string, integer>
+    ---@field shooting table<string, integer>
+    ---@field direction table<string, integer>
     defines = defines
 
     ---@class (exact) LuaBootstrap
@@ -132,6 +141,8 @@ if false then
     ---@field connected_players any[]
     ---@field forces table<integer, any>
     ---@field print fun(msg: string)
+    ---@field simulation any
+    ---@field tick integer
     game = game
 
     ---@class (exact) LuaSettings
@@ -141,6 +152,10 @@ if false then
 
     ---@type table<string, any>
     storage = storage
+
+    ---@class (exact) Rendering
+    ---@field draw_sprite fun(params: table): any
+    rendering = rendering
 
     ---@class (exact) LuaHelpers
     ---@field is_valid_sound_path fun(path: string): boolean

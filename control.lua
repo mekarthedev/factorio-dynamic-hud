@@ -6,13 +6,15 @@ require "hover-overlays"
 -- #todo: allow other mods to define when they are allowed to be hidden
 --        - StatsGui uses gui.screen to show stats similar to ups
 --        - TaskList shows list of tasks in "keep open" mode
--- #todo: test tips
+-- #todo: shared HUD api to allow coexisting with other mods,
+--        instead of having to incorporate their features and blacklisting them.
+--        - e.g. no-minimap-on-platforms
+--        - e.g. minimap-autohide - hide minimap on entity hover
 -- #todo: upcoming in 2.1
 --        - support show_pins_gui: https://forums.factorio.com/viewtopic.php?t=133423
 --        - hide vehicle's toolbar: https://forums.factorio.com/viewtopic.php?t=133497
 --        - remove quckbar workaround: https://forums.factorio.com/viewtopic.php?t=133377
 -- #todo: show custom short lived "no more alerts" alert as a replacement for built-in hiding when no alerts
--- #todo: pretty popup for welcome message instead of console
 -- #todo: click on hover overlays to keep related elements shown
 
 script.on_init(function()
