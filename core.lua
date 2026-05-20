@@ -259,15 +259,10 @@ function setup(player_index)
     -- After mod is published, presence of some keys
     -- does not indicate presence of other keys.
     -- Always use `set_default()` to add new keys,
-    -- `dynamic_hud_enabled` should be the only exception.
 
     local state = set_default(storage.per_player, player_index, {})
 
-    if state.dynamic_hud_enabled == nil then
-        state.dynamic_hud_enabled = true
-        game.get_player(player_index).print({"welcome-message"})
-    end
-
+    set_default(state, "dynamic_hud_enabled", true)
     set_default(state, "settings", {})
     set_default(state, "time_of", {})
     set_default(state, "driving_mode", driving_mode.not_driving)
