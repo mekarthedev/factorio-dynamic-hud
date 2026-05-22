@@ -131,20 +131,28 @@ function sync.hover_overlays_location(_, player)
     -- See https://forums.factorio.com/viewtopic.php?t=133488
 
     local top_hover = player.gui.screen[own"top_hover"]
-    top_hover.location = { 1, 0 }
-    top_hover.style.width = player.display_resolution.width / player.display_scale
+    if top_hover then
+        top_hover.location = { 1, 0 }
+        top_hover.style.width = player.display_resolution.width / player.display_scale
+    end
 
     local bottom_hover = player.gui.screen[own"bottom_hover"]
-    bottom_hover.location = { 0, player.display_resolution.height - hover_overlay_thickness * player.display_scale }
-    bottom_hover.style.width = player.display_resolution.width / player.display_scale
+    if bottom_hover then
+        bottom_hover.location = { 0, player.display_resolution.height - hover_overlay_thickness * player.display_scale }
+        bottom_hover.style.width = player.display_resolution.width / player.display_scale
+    end
 
     local left_hover = player.gui.screen[own"left_hover"]
-    left_hover.location = { 0, 1 }
-    left_hover.style.height = player.display_resolution.height / player.display_scale
+    if left_hover then
+        left_hover.location = { 0, 1 }
+        left_hover.style.height = player.display_resolution.height / player.display_scale
+    end
 
     local right_hover = player.gui.screen[own"right_hover"]
-    right_hover.location = { player.display_resolution.width - hover_overlay_thickness * player.display_scale, 0 }
-    right_hover.style.height = player.display_resolution.height / player.display_scale
+    if right_hover then
+        right_hover.location = { player.display_resolution.width - hover_overlay_thickness * player.display_scale, 0 }
+        right_hover.style.height = player.display_resolution.height / player.display_scale
+    end
 end
 
 events_dispatch:on_event(defines.events.on_player_display_resolution_changed, function(event)

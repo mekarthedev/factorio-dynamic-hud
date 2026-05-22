@@ -3,8 +3,17 @@ A mod for Factorio: https://mods.factorio.com/mod/dynamic-hud
 - Run additional Factorio instances for multiplayer testing using `$ bun run.sh.js <some-instance-name>`
 - Export ready for upload zip using `$ bun build.sh.js`.
 
-Description for the mod portal:
+# Notable test cases
 
+## Upgrade in a save file with dynamic_hud_enabled = false
+
+`sync`-s are allowed to run even with disabled dynamic hud (disconnected events dispatch). E.g. during `on_configuration_changed`. This must be kept in mind for code that destroys/removes objects when dynamic hud is disabled but accesses them during `sync`. E.g. hover overlays.
+
+Steps: Make a save with disabled dynamic hud. Bump version number. Load the save.
+
+# Mod Portal description
+
+```
 Automatically hides and shows only currently relevant parts of UI/HUD (minimap, research progress, quickbar, shortcuts, other mods buttons, etc.) based on your current in-game actions. Inspired by burn-in marks on my OLED.
 
 # Features
@@ -35,3 +44,4 @@ Look up *Dynamic HUD* in *Settings → Mod settings → Per player* to configure
 # How to uninstall
 
 If you have a save file where UI is hidden with this mod, remember to re-save with all UI turned back on. Use this mod's hotkey (default Alt + H) to turn it on. Otherwise hidden UI would not reappear on its own. After that the mod can be uninstalled.
+```
