@@ -39,6 +39,22 @@ cursor_type = {
 
 default_throttle_threshold = 1 * ticks_per_second
 
+--[[
+General design:
+- `update_hud()` sets game state (specifically UI visibility) according to current mod state.
+- `sync`-functions must read game state and store it in mod state. And only in that direction.
+    - `state.settings`, as well as any other part of mod state, is not guaranteed to be up-to-date during `sync`.
+    - `sync_state()` can be used run full state sync.
+- `bind`-functions connect the game and the mod through `script.on_event`-like calls.
+    - These must be safe to call during `on_load`. I.e. can read mod state but must not sync or update.
+- `storage_per_player()` will setup mod state and sync it for a new player when needed.
+- `setup()` is only for upgrading mod state structure after mod version upgrade, or during development.
+- Typical handling of a game event:
+    1. access per-player mod state with `storage_per_player()`
+    2. change mod state as needed (directly or by calling sync)
+    3. call `update_hud()`
+]]
+
 -- Put functions reading current state of a player into `sync`.
 -- `function sync.some_player_state(state, player)`
 -- `sync` is guaranteed to run before `bind`.
@@ -47,7 +63,7 @@ default_throttle_threshold = 1 * ticks_per_second
 -- `entity_related_players` will be cleared before total re-sync.
 sync = {}
 function sync_state(player_index)
-    local state = storage.per_player[player_index]
+    local state = storage_per_player(player_index)
     local player = game.get_player(player_index)
     for _, sync_part in pairs(sync) do
         sync_part(state, player)
@@ -68,7 +84,7 @@ end
 
 -- MARK: update_hud()
 function update_hud(player_index)
-    local state = storage.per_player[player_index]
+    local state = storage_per_player(player_index)
     local time_of = state.time_of
     local settings = state.settings
     local player = game.get_player(player_index)
@@ -247,12 +263,22 @@ end
 
 -- a convenience function for a common usecase
 function update_hud_bacause(event_name, player_index, tick)
-    local state = storage.per_player[player_index]
+    local state = storage_per_player(player_index)
     state.time_of[event_name] = tick
     update_hud(player_index)
 end
 
 -- MARK: Players setup
+
+function storage_per_player(player_index)
+    local state = storage.per_player[player_index]
+    if not state then
+        setup(player_index)
+        sync_state(player_index)
+        state = storage.per_player[player_index]
+    end
+    return state
+end
 
 function setup(player_index)
     -- Note:
@@ -279,28 +305,6 @@ function remove(player_index)
             storage.entity_related_players[unit_number] = nil
         end
     end
-end
-
-function update(player_index)
-    local state = storage.per_player[player_index]
-
-    -- Not placing in `sync` to guarantee that settings are read before any other `sync`.
-    local ps = settings.get_player_settings(player_index)
-    state.settings.hud_update_delay = ps[own"delay"].value * ticks_per_second
-    state.settings.hide_minimap = ps[own"hide-minimap"].value
-    state.settings.show_minimap_while_driving = ps[own"show-minimap-while-driving"].value
-    state.settings.hide_quickbar = ps[own"hide-quickbar"].value
-    state.settings.quickbar_workaround_enabled = ps[own"quickbar-workaround-enabled"].value
-    state.settings.show_quickbar_on_use = ps[own"show-quickbar-on-use"].value
-    state.settings.show_quickbar_in_combat = ps[own"show-quickbar-in-combat"].value
-    state.settings.hide_alerts = ps[own"hide-alerts"].value
-    state.settings.show_alerts_with_controller_bars = ps[own"show-alerts-with-controller-bars"].value
-    state.settings.hide_top = ps[own"hide-top"].value
-    state.settings.hide_left = ps[own"hide-left"].value
-    state.settings.hide_goal = ps[own"hide-goal"].value
-
-    sync_state(player_index)
-    update_hud(player_index)
 end
 
 function init()
@@ -331,8 +335,9 @@ function init()
     end
     -- Setup new players if any.
     for _, player in pairs(players) do
-        setup(player.index)
-        update(player.index)
+        setup(player.index)  -- upgrade data structure if needed
+        sync_state(player.index)
+        update_hud(player.index)
     end
 
     update_event_bindings()

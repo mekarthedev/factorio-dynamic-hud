@@ -46,7 +46,7 @@ function bind.events_connection()
 end
 
 script.on_event(own"activate", function(event)
-    local state = storage.per_player[event.player_index]
+    local state = storage_per_player(event.player_index)
     state.dynamic_hud_enabled = not state.dynamic_hud_enabled
 
     if state.dynamic_hud_enabled and not events_dispatch.connected then
@@ -55,7 +55,6 @@ script.on_event(own"activate", function(event)
         --       regardless of their `dynamic_hud_enabled`.
         init()
     else
-        setup(event.player_index)
         update_hud(event.player_index)
         -- Try not to make events listening conditional on `dynamic_hud_enabled`.
         -- It should only control connection. For anything else use subscription instead.
@@ -68,13 +67,13 @@ function sync.online_status(state, player)
 end
 
 script.on_event(defines.events.on_player_joined_game, function(event)
-    setup(event.player_index)
-    update(event.player_index)
+    sync_state(event.player_index)
+    update_hud(event.player_index)
     update_event_bindings()
 end)
 
 script.on_event(defines.events.on_player_left_game, function(event)
-    storage.per_player[event.player_index].online = false
+    storage_per_player(event.player_index).online = false
     update_event_bindings()
 end)
 
@@ -83,11 +82,28 @@ script.on_event(defines.events.on_player_removed, function(event)
     update_event_bindings()
 end)
 
+function sync.settings(state, player)
+    local ps = player.mod_settings
+    state.settings.hud_update_delay = ps[own"delay"].value * ticks_per_second
+    state.settings.hide_minimap = ps[own"hide-minimap"].value
+    state.settings.show_minimap_while_driving = ps[own"show-minimap-while-driving"].value
+    state.settings.hide_quickbar = ps[own"hide-quickbar"].value
+    state.settings.quickbar_workaround_enabled = ps[own"quickbar-workaround-enabled"].value
+    state.settings.show_quickbar_on_use = ps[own"show-quickbar-on-use"].value
+    state.settings.show_quickbar_in_combat = ps[own"show-quickbar-in-combat"].value
+    state.settings.hide_alerts = ps[own"hide-alerts"].value
+    state.settings.show_alerts_with_controller_bars = ps[own"show-alerts-with-controller-bars"].value
+    state.settings.hide_top = ps[own"hide-top"].value
+    state.settings.hide_left = ps[own"hide-left"].value
+    state.settings.hide_goal = ps[own"hide-goal"].value
+end
+
 events_dispatch:on_event(defines.events.on_runtime_mod_setting_changed, function(event)
     if not is_own(event.setting) then return end
 
     if event.setting_type == "runtime-per-user" and event.player_index ~= nil then
-        update(event.player_index)
+        sync.settings(storage_per_player(event.player_index), game.get_player(event.player_index))
+        update_hud(event.player_index)
     end
 
     -- For any long running timers that are controlled by settings.
@@ -112,7 +128,7 @@ end
 
 events_dispatch:on_event(defines.events.on_gui_opened, function(event)
     local player = game.get_player(event.player_index)
-    local state = storage.per_player[event.player_index]
+    local state = storage_per_player(event.player_index)
 
     sync.opened_gui(state, player)
 
@@ -121,7 +137,7 @@ end)
 
 events_dispatch:on_event(defines.events.on_gui_closed, function(event)
     local player = game.get_player(event.player_index)
-    local state = storage.per_player[event.player_index]
+    local state = storage_per_player(event.player_index)
 
     sync.opened_gui(state, player)
 
@@ -152,7 +168,7 @@ events_dispatch:on_event(own"reset-ui-scale", function(event)
 end)
 
 events_dispatch:on_event(defines.events.on_player_controller_changed, function(event)
-    local state = storage.per_player[event.player_index]
+    local state = storage_per_player(event.player_index)
     state.time_of.controller_changed = event.tick
     -- Known cases where resync is needed:
     --   - It is possible to sit into a vehicle and then remotely "enter" another vehicle.
@@ -205,7 +221,7 @@ local function check_alerts(event, players)
     if not players then players = game.connected_players end
 
     for _, player in pairs(players) do
-        local state = storage.per_player[player.index]
+        local state = storage_per_player(player.index)
 
         -- Note: game_view_settings.show_alert_gui isn't a good criteria - time_of might need a refresh
         if not state.settings.hide_alerts or not state.dynamic_hud_enabled then
@@ -322,7 +338,7 @@ function sync.in_cursor(state, player)
 end
 
 events_dispatch:on_event(defines.events.on_player_cursor_stack_changed, function(event)
-    local state = storage.per_player[event.player_index]
+    local state = storage_per_player(event.player_index)
     local player = game.get_player(event.player_index)
     local in_cursor_before = state.in_cursor
     sync.in_cursor(state, player)
@@ -361,7 +377,7 @@ events_dispatch:on_event(defines.events.on_player_ammo_inventory_changed, functi
 end)
 
 events_dispatch:on_event(own"shoot-enemy", function(event)
-    local state = storage.per_player[event.player_index]
+    local state = storage_per_player(event.player_index)
     state.time_of.involved_in_combat = event.tick
     state.time_of.toolbar_event = event.tick
     update_hud(event.player_index)
@@ -443,7 +459,7 @@ function sync.driving_mode(state, player)
 end
 
 events_dispatch:on_event(defines.events.on_player_driving_changed_state, function(event)
-    local state = storage.per_player[event.player_index]
+    local state = storage_per_player(event.player_index)
     local player = game.get_player(event.player_index)
 
     sync.driving_mode(state, player)
@@ -469,8 +485,11 @@ events_dispatch:on_event(defines.events.on_object_destroyed, function(event)
     if not related_players then return end
 
     for player_index in pairs(related_players) do
-        sync.driving_mode(storage.per_player[player_index], game.get_player(player_index))
-        update_hud(player_index)
+        local state = storage.per_player[player_index]
+        if state then
+            sync.driving_mode(state, game.get_player(player_index))
+            update_hud(player_index)
+        end
     end
     storage.entity_related_players[event.useful_id] = nil
 end)
@@ -694,7 +713,7 @@ function continuations.pick_quickslot(c)
 end
 
 local function on_quickslot_button(screen_page, slot_index, event)
-    local state = storage.per_player[event.player_index]
+    local state = storage_per_player(event.player_index)
     local player = game.get_player(event.player_index)
     if not player.game_view_settings.show_quickbar and state.settings.quickbar_workaround_enabled then
         pick_quickslot_workaround(player, event.tick, screen_page, slot_index)

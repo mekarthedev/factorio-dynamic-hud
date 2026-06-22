@@ -2,6 +2,23 @@ require "commons"
 require "events-dispatch"
 require "core"
 
+--[[
+todo: Keeping ui on screen for longer when hovering near it:
+- gui.screen.add{} can't be used because custom elements are always above system HUD
+- instead: extend hover-related time_of delay, listen various events to reset it to normal delay:
+    on_pre_build
+    on_gui_opened
+    on_gui_hover
+    on_player_controller_changed
+    on_player_cursor_stack_changed
+    on_player_mined_item
+    on_player_pipette
+    on_player_selected_area
+    on_player_repaired_entity
+    on_selected_entity_changed
+    "toggle-menu"/"close-menu"
+]]
+
 local hover_overlay_thickness = 4
 
 events_dispatch:on_internal("player_setup", function (player_index, state)
@@ -115,7 +132,7 @@ events_dispatch:on_event(defines.events.on_gui_hover, function(event)
     if not hud_update_reason then return end
 
     -- "on hover" should be renamed to "on enter", no throttling needed.
-    local state = storage.per_player[event.player_index]
+    local state = storage_per_player(event.player_index)
     if type(hud_update_reason) == "string" then
         state.time_of[hud_update_reason] = event.tick
     else
