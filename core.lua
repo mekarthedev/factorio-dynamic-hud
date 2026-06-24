@@ -181,7 +181,6 @@ function update_hud(player_index)
 
     -- show_controller_gui makes mouse cursor incorrectly indicate selected stack (e.g. wire).
     player.game_view_settings.show_tool_bar = show_toolbar
-    -- note: hiding the quickbar disables quickbar hotkeys (expected to be fixed in Factorio 2.1)
     player.game_view_settings.show_quickbar = show_quickbar
     player.game_view_settings.show_shortcut_bar = show_shortcuts
     player.game_view_settings.show_alert_gui = show_alerts

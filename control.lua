@@ -13,11 +13,10 @@ require "hover-overlays"
        - e.g. minimap-autohide - hide minimap on entity hover
 #todo: upcoming in 2.1
        - support show_pins_gui: https://forums.factorio.com/viewtopic.php?t=133423
-       - remove quckbar workaround: https://forums.factorio.com/viewtopic.php?t=133377
-         - investigate quick_bar_width, get_quick_bar_slot(compoundindex->page+index)
        - investigate if minimap can be kept on screen on minimap zoom (Shift + scroll)
        - show alerts while "Alerts configuration" (defines.gui_type.alerts_config, `/alerts`) is open
        - Update limitations in mod portal description
+       - Tips&Tricks: quickbar hotkey, ui scale
 #todo: show custom short lived "no more alerts" alert as a replacement for built-in hiding when no alerts
 #todo: click on hover overlays to keep related elements shown
 ]]
@@ -93,7 +92,6 @@ function sync.settings(state, player)
     state.settings.hide_minimap = ps[own"hide-minimap"].value
     state.settings.show_minimap_while_driving = ps[own"show-minimap-while-driving"].value
     state.settings.hide_quickbar = ps[own"hide-quickbar"].value
-    state.settings.quickbar_workaround_enabled = ps[own"quickbar-workaround-enabled"].value
     state.settings.show_quickbar_on_use = ps[own"show-quickbar-on-use"].value
     state.settings.show_quickbar_in_combat = ps[own"show-quickbar-in-combat"].value
     state.settings.hide_alerts = ps[own"hide-alerts"].value
@@ -528,38 +526,12 @@ events_dispatch:on_event(own"rotate-active-quick-bars", function(event)
     update_hud_with_quickbar_workaround(event.player_index, event.tick)
 end)
 
-local function shift_selected_quickbar_workaround(direction, player_index, tick)
-    local player = game.get_player(player_index)
-    if player.game_view_settings.show_quickbar then
-        update_hud_bacause("quickbar_event", player_index, tick)
-        return
-    end
-
-    -- Some quickbar selection hotkeys aren't working while quickbar is hidden.
-    -- Workaround: do selection yourself.
-    -- See https://forums.factorio.com/viewtopic.php?t=133377
-
-    local selected_before = player.get_active_quick_bar_page(1)
-    on_next_tick{"shift_selected_quickbar", {player_index, direction, selected_before, tick}}
-end
-function continuations.shift_selected_quickbar(c)
-    local player_index, direction, selected_before, tick = c[1], c[2], c[3], c[4]
-
-    local player = game.get_player(player_index)
-    local selected_after = player.get_active_quick_bar_page(1)
-    -- Detect if the bug is still there.
-    if selected_after == selected_before then
-        player.set_active_quick_bar_page(1, (10 + selected_after - 1 + direction) % 10 + 1)
-    end
-    update_hud_bacause("quickbar_event", player_index, tick)
-end
-
 events_dispatch:on_event(own"next-active-quick-bar"	, function(event)
-    shift_selected_quickbar_workaround(1, event.player_index, event.tick)
+    update_hud_with_quickbar_workaround(event.player_index, event.tick)
 end)
 
 events_dispatch:on_event(own"previous-active-quick-bar", function(event)
-    shift_selected_quickbar_workaround(-1, event.player_index, event.tick)
+    update_hud_with_quickbar_workaround(event.player_index, event.tick)
 end)
 
 for i = 1, 10 do
@@ -568,179 +540,22 @@ for i = 1, 10 do
     end)
 end
 
-local function pick_quickslot_workaround(player, tick, quickbar_screen_page, quickbar_slot)
-    -- As of Factorio v2.0.76, Quickbar slot hotkeys aren't working while quickbar is hidden.
-    -- Expected to be fixed in v2.1.
-    -- Workaround: reimplement quickbar hotkeys from scratch.
-    -- See https://forums.factorio.com/viewtopic.php?t=133377
+-- To be removed. Preserved due to possible references in existing saves.
+function continuations.pick_quickslot(c) end
+function continuations.shift_selected_quickbar(c) end
 
-    -- The re-implementation is not perfect.
-    --   - Uniq items (blueprints, remotes) cannot be distinquished from each other.
-    --   - Slots with blueprints from bp library are reported by API as empty slots.
-    --   - The "hand" icon in inventory doesn't appear.
-    --   - Selected slot is not highlighted.
-
-    local cursor_stack = player.cursor_stack
-    if not cursor_stack then return end
-
-    local cursor_item_before = cursor_stack.valid_for_read and (cursor_stack.item or cursor_stack) or nil
-    local cursor_record_before = player.cursor_record
-    local cursor_ghost_before = player.cursor_ghost
-
-    -- Give game a chance to properly handle hotkey before applying workaround.
-    on_next_tick{"pick_quickslot", {
-        player.index,
-        quickbar_screen_page,
-        quickbar_slot,
-        cursor_item_before,
-        cursor_record_before,
-        cursor_ghost_before,
-        tick
-    }}
-end
-function continuations.pick_quickslot(c)
-    local player_index = c[1]
-    local quickbar_screen_page = c[2]
-    local quickbar_slot = c[3]
-    local cursor_item_before = c[4]
-    local cursor_record_before = c[5]
-    local cursor_ghost_before = c[6]
-    local tick = c[7]
-
-    local player = game.get_player(player_index)
-    local cursor_stack = player.cursor_stack
-
-    local cursor_item_after = cursor_stack.valid_for_read and (cursor_stack.item or cursor_stack) or nil
-    local cursor_record_after = player.cursor_record
-    local cursor_ghost_after = player.cursor_ghost
-
-    local function match(before, after)
-        return before == after or before and after and item_match(before, after)
-    end
-    local same_cursor_as_before =
-        match(cursor_item_before, cursor_item_after)
-        and match(cursor_record_before, cursor_record_after)
-        and match(cursor_ghost_before, cursor_ghost_after)
-
-    -- Detect if bug is not fixed.
-    -- If there are changes to the cursor then the bug is probably fixed.
-    -- Otherwise, cases that will give false positive:
-    --   - having picked non-uniq item, selected quickslot with same entity type
-    --   - having selected a quickslot, selected different quickslot with same setup
-    --   - having empty cursor, selected empty quickslot
-    if not same_cursor_as_before then return end
-
-    local selected_page = player.get_active_quick_bar_page(quickbar_screen_page)
-    local quickslot_filter = player.get_quick_bar_slot(10*(selected_page-1)+quickbar_slot)
-    if type(quickslot_filter) == "string" then
-        quickslot_filter = { name = quickslot_filter, quality = "normal" }
-    end
-
-    -- As there is no way of distinguishing which blueprint or planner is set for the quickslot,
-    -- consider all blueprints and planners as empty slots.
-    --
-    -- Aside from the above and really empty slots, a slot with a remote
-    -- or a blueprint from bp library is also reported by the game as "empty".
-    -- The only thing left is tell the user the hotkey doesn't work
-    -- by clearing the cursor and bringing up the Quickbar.
-    if quickslot_filter and (
-        quickslot_filter.name == "blueprint"
-        or quickslot_filter.name == "blueprint-book"
-        or quickslot_filter.name == "deconstruction-planner"
-        or quickslot_filter.name == "upgrade-planner")
-    then
-        quickslot_filter = nil
-    end
-
-    if not quickslot_filter then
-        update_hud_bacause("quickbar_event", player.index, tick)
-    end
-
-    -- Cases:
-    --   empty cursor, found in inventory -> transfer to cursor
-    --   cursor with item, found in inventory -> swap
-    --   cursor with item, missing in inventory -> ghost
-    --      ^ same but required item is already in cursor -> do nothing
-    --   selected quickslot is empty -> clear cursor
-
-    -- Check if cursor needs to be updated.
-    -- Ideally repeated press of the same quickslot should clear cursor,
-    -- But if there are multiple quickslots with same filter,
-    -- there is no way of knowing which one was selected before.
-    if
-        not quickslot_filter and (
-            not cursor_stack.valid_for_read
-            and player.cursor_record == nil
-            and player.cursor_ghost == nil
-        )
-        or quickslot_filter and (
-            cursor_stack.valid_for_read and item_match(cursor_stack, quickslot_filter)
-            or (not cursor_stack.valid_for_read and player.cursor_ghost
-                and item_match(player.cursor_ghost, quickslot_filter))
-        )
-    then return end
-
-    local inventory = player.get_main_inventory()
-    if not inventory then return end
-
-    function play_cursor_stack_sound(action)
-        local sound_path, volume
-        if cursor_stack.valid_for_read then
-            sound_path, volume = action.."/"..cursor_stack.name, 0.75
-        elseif action == "item-pick" and not player.cursor_ghost
-            or action == "item-drop" and player.cursor_ghost then
-            sound_path, volume = "utility/clear_cursor", 1.0
-        end
-        if sound_path and helpers.is_valid_sound_path(sound_path) then
-            -- in the real implementation different sounds are played with different volume
-            player.play_sound{path = sound_path, volume_modifier = volume}
-        end
-    end
-
-    play_cursor_stack_sound("item-drop")
-
-    local inventory_stack = quickslot_filter and inventory.find_item_stack(quickslot_filter)
-    if inventory_stack then
-        cursor_stack.swap_stack(inventory_stack)  -- works for empty cursor too
-        player.cursor_ghost = nil
-
-        play_cursor_stack_sound("item-pick")
-
-    else
-        -- Note: `cursor_record` is readonly
-        if player.clear_cursor() then
-            if quickslot_filter and is_wire[quickslot_filter.name] then
-                cursor_stack.set_stack(quickslot_filter)
-                player.cursor_stack_temporary = true
-            else
-                player.cursor_ghost = quickslot_filter
-            end
-
-            play_cursor_stack_sound("item-pick")
-            -- Note: if inventory is full `clear_cursor()` will play the error sound
-            --   and show appropriate hint. No need to do it ourselves.
-        end
-    end
-end
-
-local function on_quickslot_button(screen_page, slot_index, event)
+local function on_quickslot_button(event)
     local state = storage_per_player(event.player_index)
-    local player = game.get_player(event.player_index)
-    if not player.game_view_settings.show_quickbar and state.settings.quickbar_workaround_enabled then
-        pick_quickslot_workaround(player, event.tick, screen_page, slot_index)
-    end
-
     if state.settings.show_quickbar_on_use then
         update_hud_bacause("quickbar_event", event.player_index, event.tick)
     end
 end
-
 for i = 1, 10 do
     events_dispatch:on_event(own("quick-bar-button-"..i), function(event)
-        on_quickslot_button(1, i, event)
+        on_quickslot_button(event)
     end)
     events_dispatch:on_event(own("quick-bar-button-"..i.."-secondary"), function(event)
-        on_quickslot_button(2, i, event)
+        on_quickslot_button(event)
     end)
 end
 
