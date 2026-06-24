@@ -157,6 +157,7 @@ function update_hud(player_index)
     local show_alerts = show_all
         or time_of.alerts_event ~= nil
         or (show_toolbar or show_quickbar or show_shortcuts) and settings.show_alerts_with_controller_bars
+        or state.opened_gui == defines.gui_type.alerts_config
         or not settings.hide_alerts
 
     local show_mod_top = show_all

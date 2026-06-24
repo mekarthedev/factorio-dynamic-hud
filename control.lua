@@ -12,7 +12,6 @@ require "hover-overlays"
        - e.g. no-minimap-on-platforms
        - e.g. minimap-autohide - hide minimap on entity hover
 #todo: upcoming in 2.1
-       - show alerts while "Alerts configuration" (defines.gui_type.alerts_config, `/alerts`) is open
        - Update limitations in mod portal description
        - Tips&Tricks: quickbar hotkey, ui scale
 #todo: show custom short lived "no more alerts" alert as a replacement for built-in hiding when no alerts
