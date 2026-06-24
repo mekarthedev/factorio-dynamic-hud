@@ -12,13 +12,12 @@ require "hover-overlays"
        - e.g. no-minimap-on-platforms
        - e.g. minimap-autohide - hide minimap on entity hover
 #todo: upcoming in 2.1
-       - support show_pins_gui: https://forums.factorio.com/viewtopic.php?t=133423
-       - investigate if minimap can be kept on screen on minimap zoom (Shift + scroll)
        - show alerts while "Alerts configuration" (defines.gui_type.alerts_config, `/alerts`) is open
        - Update limitations in mod portal description
        - Tips&Tricks: quickbar hotkey, ui scale
 #todo: show custom short lived "no more alerts" alert as a replacement for built-in hiding when no alerts
 #todo: click on hover overlays to keep related elements shown
+#todo: keep hovered elements for longer than with normal delay, and reset to normal on hovering viewport center
 ]]
 
 script.on_init(function()
@@ -209,12 +208,7 @@ events_dispatch:on_event(defines.events.on_research_cancelled, function(event)
 end)
 
 events_dispatch:on_event(own"pin", function(event)
-    -- There is no API to hide list of pins (expected in Factorio v2.1).
-    -- Also it doesn't appear if right side views are currently hidden,
-    -- but it doesn't hide when right side views are told to hide.
-    -- See https://forums.factorio.com/viewtopic.php?t=133423
-    -- Show minimap to force list of pins out of hiding.
-    update_hud_bacause("minimap_event", event.player_index, event.tick)
+    update_hud_bacause("pins_event", event.player_index, event.tick)
 end)
 
 -- MARK: Alerts

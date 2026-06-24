@@ -119,6 +119,8 @@ function update_hud(player_index)
         or (state.driving_mode ~= driving_mode.not_driving and settings.show_minimap_while_driving)
         or time_of.minimap_event ~= nil
         or not settings.hide_minimap
+    local show_pins = show_all
+        or time_of.pins_event ~= nil
 
     local show_map_options = show_all
         or time_of.controller_changed ~= nil
@@ -171,6 +173,7 @@ function update_hud(player_index)
     player.game_view_settings.show_side_menu = show_side_menu
     player.game_view_settings.show_map_view_options = show_map_options
     player.game_view_settings.show_minimap = show_minimap
+    player.game_view_settings.show_pins_gui = show_pins
     player.game_view_settings.show_surface_list = show_surface_list
 
     player.gui.top.visible = show_mod_top

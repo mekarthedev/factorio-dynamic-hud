@@ -121,7 +121,7 @@ events_dispatch:on_internal("player_setup", function (player_index, state)
             type = "empty-widget",
             name = own"right_hover",
             raise_hover_events = true,
-            tags = {[own"on_hover"] = {"minimap_event", "map_options_event"}}
+            tags = {[own"on_hover"] = {"minimap_event", "pins_event", "map_options_event"}}
         }
         right_hover.style.width = hover_overlay_thickness
     end)
