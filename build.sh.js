@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 
 import { $ } from "bun"
+import path from "node:path"
 import info from "./info.json"
 
 const modifiedFiles = (await $`git status --porcelain --untracked-files=no`.text()).trim()
@@ -15,6 +16,7 @@ if (!infoLua || infoLua.name !== info.name) {
 
 const commitShort = (await $`git rev-parse --short HEAD`.text()).trim()
 const zipName = `${info.name}_${info.version}`
+const zipPath = `.ignore/${zipName}.zip`
 const folderName = `${zipName}+${commitShort}`
 const ignoreFiles = [
   import.meta.path,
@@ -24,4 +26,5 @@ const ignoreFiles = [
   ".vscode",
 ].map(f => ":(exclude)" + f)
 
-await $`git archive -o .ignore/${zipName}.zip --prefix=${folderName}/ HEAD ${ignoreFiles}`
+await $`git archive -o ${zipPath} --prefix=${folderName}/ HEAD ${ignoreFiles}`
+console.log(path.resolve(zipPath))
