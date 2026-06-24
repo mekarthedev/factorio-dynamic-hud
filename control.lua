@@ -3,19 +3,24 @@ require "events-dispatch"
 require "core"
 require "hover-overlays"
 
--- #todo: allow other mods to define when they are allowed to be hidden
---        - StatsGui uses gui.screen to show stats similar to ups
---        - TaskList shows list of tasks in "keep open" mode
--- #todo: shared HUD api to allow coexisting with other mods,
---        instead of having to incorporate their features and blacklisting them.
---        - e.g. no-minimap-on-platforms
---        - e.g. minimap-autohide - hide minimap on entity hover
--- #todo: upcoming in 2.1
---        - support show_pins_gui: https://forums.factorio.com/viewtopic.php?t=133423
---        - hide vehicle's toolbar: https://forums.factorio.com/viewtopic.php?t=133497
---        - remove quckbar workaround: https://forums.factorio.com/viewtopic.php?t=133377
--- #todo: show custom short lived "no more alerts" alert as a replacement for built-in hiding when no alerts
--- #todo: click on hover overlays to keep related elements shown
+--[[
+#todo: allow other mods to define when they are allowed to be hidden
+       - StatsGui uses gui.screen to show stats similar to ups
+       - TaskList shows list of tasks in "keep open" mode
+#todo: shared HUD api to allow coexisting with other mods,
+       instead of having to incorporate their features and blacklisting them.
+       - e.g. no-minimap-on-platforms
+       - e.g. minimap-autohide - hide minimap on entity hover
+#todo: upcoming in 2.1
+       - support show_pins_gui: https://forums.factorio.com/viewtopic.php?t=133423
+       - remove quckbar workaround: https://forums.factorio.com/viewtopic.php?t=133377
+         - investigate quick_bar_width, get_quick_bar_slot(compoundindex->page+index)
+       - investigate if minimap can be kept on screen on minimap zoom (Shift + scroll)
+       - show alerts while "Alerts configuration" (defines.gui_type.alerts_config, `/alerts`) is open
+       - Update limitations in mod portal description
+#todo: show custom short lived "no more alerts" alert as a replacement for built-in hiding when no alerts
+#todo: click on hover overlays to keep related elements shown
+]]
 
 script.on_init(function()
     init()
@@ -392,8 +397,11 @@ events_dispatch:on_event(defines.events.on_entity_damaged, function(event)
     local victim = event.entity
 
     -- Don't consider it "combat" when damaging or being damaged by environment
-    -- (unless attacker and victim are from opposing forces, or are characters).
-    -- Note: for some reason character is considered environment.
+    -- (unless attacker and victim are from opposing forces, or are characters),
+    -- or damage is self-inflicted.
+    -- Note (Factorio v2.1.7), for some reason:
+    --   - character is considered environment.
+    --   - when car hits environment, the car additionally inflicts damage to itself.
     if attacker and attacker.force.is_enemy(victim.force)
         or attacker and attacker.prototype.name == "character"
         or victim.prototype.name == "character"
@@ -401,23 +409,26 @@ events_dispatch:on_event(defines.events.on_entity_damaged, function(event)
             and victim.prototype.group.name ~= "environment"
     then
         local attacker_player_index = attacker and player_index_of(attacker)
-        if attacker_player_index and throttle(
-            storage.throttle.involved_in_combat,
-            attacker_player_index,
-            default_throttle_threshold,
-            event.tick
-        ) then
-            update_hud_bacause("involved_in_combat", attacker_player_index, event.tick)
-        end
-
         local victim_player_index = player_index_of(victim)
-        if victim_player_index and throttle(
-            storage.throttle.involved_in_combat,
-            victim_player_index,
-            default_throttle_threshold,
-            event.tick
-        ) then
-            update_hud_bacause("involved_in_combat", victim_player_index, event.tick)
+
+        if attacker_player_index ~= victim_player_index then
+            if attacker_player_index and throttle(
+                storage.throttle.involved_in_combat,
+                attacker_player_index,
+                default_throttle_threshold,
+                event.tick
+            ) then
+                update_hud_bacause("involved_in_combat", attacker_player_index, event.tick)
+            end
+
+            if victim_player_index and throttle(
+                storage.throttle.involved_in_combat,
+                victim_player_index,
+                default_throttle_threshold,
+                event.tick
+            ) then
+                update_hud_bacause("involved_in_combat", victim_player_index, event.tick)
+            end
         end
     end
 
